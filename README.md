@@ -25,7 +25,7 @@ module "mesh" {
 
   collection = {
     source = "git+https://github.com/garuda-tunnel/wgmesh.git"
-    ref    = "v1.0.0"
+    ref    = "v1.0.2"
   }
   playbook = "infra.wgmesh.mesh"
   hosts = {
@@ -65,6 +65,8 @@ module "mesh" {
   not filter reverse paths host-wide (`net.ipv4.conf.all.rp_filter = 0`): those
   host-wide settings are the caller's. The role relaxes only its own links.
 - The inventory user needs passwordless sudo.
+- systemd 257 or later: older systemd-networkd does not apply a changed
+  `.netdev` (key, port, endpoint) to an existing link until a reboot.
 
 Inputs: [`roles/mesh/meta/argument_specs.yml`](roles/mesh/meta/argument_specs.yml).
 Plays: [`playbooks/README.md`](playbooks/README.md). Behaviour and invariants:

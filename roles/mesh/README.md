@@ -42,15 +42,21 @@ netplan renders its own copy of each link, private key included, into
   never makes them depend on it.
 - **Keys stay on the controller side.** Only paths are inputs. The files are
   read on the controller with `no_log` and written only into the netplan file
-  and `frr.conf`.
+  and `frr.conf`. `frr-reload.py` runs at log level `warning` (at `info` it
+  logs every added line, the key with it) and under `no_log`; on a failure
+  read `/var/log/frr/frr-reload.log` on the node, which can then hold the
+  failing line. While it runs, the key also passes through FRR's own reload
+  temp files and `vtysh` arguments on the node.
 - **Inputs before changes.** Play `Inputs` checks every input and the key
   file contents on the controller before any node is contacted.
 
 ## Shortcuts
 
-- `shortcut: no removal; a link dropped from mesh_links stays up until
-  "ip link delete wg-<peer>" or a reboot; upgrade when nodes leave a live mesh
-  often.`
+- `shortcut: no removal; before the run that drops a peer from mesh_links,
+  run "ip link delete wg-<peer>" on the node, else frr-reload.py cannot delete
+  the live interface and the run fails (after such a failure, also restart
+  frr: the reload leaves FRR's config datastore locked); upgrade when nodes
+  leave a live mesh often.`
 - `shortcut: every node needs a reachable endpoint; upgrade with optional
   endpoints when a node sits behind NAT.`
 

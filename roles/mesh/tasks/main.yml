@@ -93,7 +93,15 @@
     daemon_reload: true
 
 # Every run, like netplan: applies only the difference to the running config.
+# warning: at info, frr-reload.py logs every added line, the OSPF key with it,
+# to /var/log/frr/frr-reload.log; no_log: on an error it can print config lines.
 - name: Apply the FRR configuration
   ansible.builtin.command:
-    argv: [/usr/lib/frr/frr-reload.py, --reload, /etc/frr/frr.conf]
+    argv:
+      - /usr/lib/frr/frr-reload.py
+      - --log-level
+      - warning
+      - --reload
+      - /etc/frr/frr.conf
   changed_when: true
+  no_log: true
