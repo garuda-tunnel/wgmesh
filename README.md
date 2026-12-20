@@ -15,9 +15,7 @@ seconds when it does not.
 
 Use `ansible-role` v1.0.1 with this repository as its collection source, one
 call per node (the links and keys differ per node). The caller computes the
-ports and endpoints and generates the keys. The role uses
-`community.general`, which the `ansible` package that `ansible-role`
-installs already contains.
+ports and endpoints and generates the keys.
 
 ```hcl
 module "mesh" {
@@ -25,7 +23,7 @@ module "mesh" {
 
   collection = {
     source = "git+https://github.com/garuda-tunnel/wgmesh.git"
-    ref    = "v1.0.2"
+    ref    = "v1.0.3"
   }
   playbook = "infra.wgmesh.mesh"
   hosts = {

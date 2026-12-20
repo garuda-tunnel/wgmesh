@@ -4,8 +4,7 @@
 
 - name: Install WireGuard tools and FRR
   ansible.builtin.apt:
-    # python3-psutil: community.general.pids below.
-    name: [wireguard-tools, frr, frr-pythontools, python3-psutil]
+    name: [wireguard-tools, frr, frr-pythontools]
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -79,17 +78,22 @@
     mode: "0644"
 
 # No ospfd: a fresh install, or a run interrupted after the daemons edit.
-- name: Check whether ospfd runs
-  community.general.pids:
-    name: ospfd
-  register: mesh_ospfd
+# vtysh sees the host's FRR only; a process check also finds the ospfd of
+# FRR containers on the node. Fails (empty output) while FRR is stopped.
+- name: List the running FRR daemons
+  ansible.builtin.command:
+    argv: [vtysh, -c, show daemons]
+  register: mesh_frr_daemons
+  changed_when: false
+  failed_when: false
+  check_mode: false
 
 # Never `systemctl reload frr`: see WORKAROUNDS.md "FRR reload".
 - name: Enable and start FRR
   ansible.builtin.systemd_service:
     name: frr.service
     enabled: true
-    state: "{{ 'started' if mesh_ospfd.pids else 'restarted' }}"
+    state: "{{ 'started' if 'ospfd' in mesh_frr_daemons.stdout.split() else 'restarted' }}"
     daemon_reload: true
 
 # Every run, like netplan: applies only the difference to the running config.
@@ -105,3 +109,12 @@
       - /etc/frr/frr.conf
   changed_when: true
   no_log: true
+
+# frr-reload.py succeeds without ospfd and leaves the mesh unrouted.
+- name: Check that ospfd runs
+  ansible.builtin.command:
+    argv: [vtysh, -c, show daemons]
+  register: mesh_frr_running
+  changed_when: false
+  failed_when: "'ospfd' not in mesh_frr_running.stdout.split()"
+  check_mode: false

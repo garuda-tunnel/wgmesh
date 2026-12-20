@@ -8,7 +8,7 @@ by OSPF. Run by `playbooks/mesh.yml`: entry `inputs` in play `Inputs`, entry
 
 | Path | What |
 |---|---|
-| packages `wireguard-tools`, `frr`, `frr-pythontools`, `python3-psutil` | From the distribution archive (`frr-reload.py`, `community.general.pids`). |
+| packages `wireguard-tools`, `frr`, `frr-pythontools` | From the distribution archive (`frr-reload.py`). |
 | `/etc/sysctl.d/60-wgmesh.conf` | `net.ipv4.conf.wg-<peer>.rp_filter = 0` per link, nothing host-wide. Written before the links exist: udev applies it when a link is created. |
 | `/etc/netplan/60-wgmesh.yaml` (`root:root 0600`) | Dummy `mesh_interface` with the node /32 and an `unreachable` route for `mesh_subnet`; one WireGuard tunnel `wg-<peer>` per link with the node /32, the private key, its `listen_port`, and one peer (`allowed-ips: 0.0.0.0/0`, the `endpoint`). |
 | `/etc/frr/daemons` | `ospfd=yes`. |
@@ -36,8 +36,10 @@ netplan renders its own copy of each link, private key included, into
   every run, not from handlers: a run interrupted after a file was written
   still applies on retry. An unchanged file changes nothing on the node.
 - **No `systemctl reload frr`** ([workaround](../../WORKAROUNDS.md#frr-reload)):
-  the role restarts FRR only while ospfd is not running (first run) and
-  otherwise applies the config with `frr-reload.py`.
+  the role restarts FRR only while the host's FRR runs no ospfd (first run;
+  read with `vtysh -c "show daemons"`, which ignores FRR containers on the
+  node) and otherwise applies the config with `frr-reload.py`. It fails when
+  ospfd is still not running afterwards.
 - **Ordering only.** The FRR drop-in orders the listed units after FRR and
   never makes them depend on it.
 - **Keys stay on the controller side.** Only paths are inputs. The files are
