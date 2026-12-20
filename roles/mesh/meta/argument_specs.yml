@@ -1,0 +1,97 @@
+---
+# Inputs of infra.wgmesh.mesh, checked by Ansible on role entry; see README.md
+# for what the role does. The `inputs` entry (play Inputs) and `main` (play
+# Mesh) take the same options. Defaults live in defaults/main.yml (argument
+# specs only document them). Render: ansible-doc -t role -r roles mesh
+argument_specs:
+  inputs:
+    short_description: Validate the inputs of the mesh playbook before any host change
+    description: See README.md in this role.
+    options: &mesh_options
+      mesh_node:
+        description: >-
+          This node's name, matching ^[a-z][a-z0-9]{0,11}$; peers name their link to it
+          wg-<name> (at most 15 characters).
+        type: str
+        required: true
+      mesh_address:
+        description: This node's mesh address, an IPv4 address without prefix, for example 10.200.0.10.
+        type: str
+        required: true
+      mesh_subnet:
+        description: >-
+          The mesh subnet as an IPv4 CIDR, for example 10.200.0.0/24; routed as
+          unreachable on mesh_interface, so an address without an OSPF route fails locally.
+        type: str
+        required: true
+      mesh_public_key:
+        description: >-
+          This node's WireGuard public key. Not rendered: it is an input so that a key
+          rotation changes the inputs and re-runs the role.
+        type: str
+        required: true
+      mesh_links:
+        description: >-
+          One WireGuard link per other node, at least one. The caller computes the ports
+          and endpoints; listen ports must be unique on the node.
+        type: list
+        elements: dict
+        required: true
+        options:
+          peer:
+            description: The peer's mesh_node; the link is wg-<peer>.
+            type: str
+            required: true
+          peer_address:
+            description: The peer's mesh address (OSPF neighbour), never this node's.
+            type: str
+            required: true
+          peer_public_key:
+            description: The peer's WireGuard public key.
+            type: str
+            required: true
+          listen_port:
+            description: UDP port this node listens on for the link, 1024 to 65535.
+            type: int
+            required: true
+          endpoint:
+            description: The peer's underlay <IPv4 or hostname>:<port> for this link.
+            type: str
+            required: true
+      mesh_private_key_file:
+        description: >-
+          Absolute controller path of this node's WireGuard private key; read on the
+          controller only, written only into the 0600 netplan file.
+        type: str
+        required: true
+      mesh_ospf_key_file:
+        description: >-
+          Absolute controller path of the mesh-wide OSPF MD5 key (1 to 16 printable
+          characters without whitespace); read on the controller only.
+        type: str
+        required: true
+      mesh_ospf_key_sha256:
+        description: >-
+          sha256 of the OSPF key, 64 lowercase hex digits. Not rendered: a rotation
+          changes the inputs and re-runs the role.
+        type: str
+        required: true
+      mesh_interface:
+        description: Name of the dummy interface carrying the node address, matching ^[a-z][a-z0-9]{0,14}$.
+        type: str
+        default: mesh0
+      mesh_mtu:
+        description: MTU of the dummy interface and every link, 1280 to 1500.
+        type: int
+        default: 1380
+      mesh_before_units:
+        description: >-
+          Units that start after FRR (Before= in an FRR drop-in); an FRR restart never
+          restarts them.
+        type: list
+        elements: str
+        default: [k3s.service, k3s-agent.service]
+  main:
+    short_description: Join the node to the WireGuard + OSPF host mesh
+    description: See README.md in this role.
+    options: *mesh_options

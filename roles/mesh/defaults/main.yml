@@ -1,0 +1,7 @@
+---
+# Defaults of the optional inputs; meta/argument_specs.yml documents every input.
+mesh_interface: mesh0
+# MTU of every mesh interface. 1380 leaves 1280 inside a Geneve overlay (-100)
+# that runs over the mesh, and 1440 on the wire (WireGuard adds 60).
+mesh_mtu: 1380
+mesh_before_units: [k3s.service, k3s-agent.service]

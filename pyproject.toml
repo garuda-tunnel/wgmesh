@@ -1,0 +1,30 @@
+[tool.pytest.ini_options]
+addopts = "--strict-markers"
+testpaths = ["tests/controller"]
+pythonpath = ["tests"]
+
+[tool.ruff]
+target-version = "py313"
+namespace-packages = ["tests", "tests/controller"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+# Formatter conflicts, mutually exclusive docstring conventions, and CPY001:
+# per-file copyright banners are not used for this test suite.
+ignore = ["COM812", "ISC001", "D203", "D213", "CPY001"]
+
+[tool.ruff.lint.per-file-ignores]
+# Assertions and subprocess invocations of the pinned toolchain are the test boundary.
+"tests/**" = ["S101", "PLR2004", "S603", "S607"]
+
+[tool.mypy]
+strict = true
+enable_error_code = ["ignore-without-code"]
+mypy_path = "tests"
+files = ["tests"]
+explicit_package_bases = true
+
+[tool.vulture]
+paths = ["tests"]
+# Pytest discovers fixture names dynamically; their bodies are still checked.
+ignore_decorators = ["@pytest.fixture"]

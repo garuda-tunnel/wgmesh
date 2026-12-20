@@ -1,0 +1,12 @@
+---
+# Constants of the role: on-host paths and the measured OSPF timers.
+mesh_netplan_file: /etc/netplan/60-wgmesh.yaml
+mesh_sysctl_file: /etc/sysctl.d/60-wgmesh.conf
+mesh_frr_dropin: /etc/systemd/system/frr.service.d/10-wgmesh.conf
+mesh_link_prefix: wg-
+# A dead peer is noticed in 4 s and its routes move to transit (measured 3.2 s),
+# well inside a 15 s dead interval of an OSPF that runs over the mesh.
+mesh_ospf_hello: 1
+mesh_ospf_dead: 4
+# A WireGuard key: 32 bytes in base64.
+mesh_wireguard_key: ^[A-Za-z0-9+/]{43}=$

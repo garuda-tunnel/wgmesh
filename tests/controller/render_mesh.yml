@@ -1,0 +1,19 @@
+---
+# Render the mesh role's templates on the controller with the role's defaults
+# and constants, exactly as the role's template tasks do. Inputs (extra vars):
+# output_dir, mesh_private_key and mesh_ospf_key (the template inputs the role
+# reads from the key files) and the mesh_* inputs of the case.
+- name: Render the mesh templates on the controller
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../../roles/mesh/defaults/main.yml
+    - ../../roles/mesh/vars/main.yml
+  tasks:
+    - name: Render every template
+      ansible.builtin.template:
+        src: "../../roles/mesh/templates/{{ item }}.j2"
+        dest: "{{ output_dir }}/{{ item }}"
+        mode: '0600'
+      loop: [netplan.yaml, frr.conf, sysctl.conf, frr-order.conf]

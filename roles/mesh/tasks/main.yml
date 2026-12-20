@@ -1,0 +1,99 @@
+---
+# Entry point `main` (play Mesh): the play Inputs has validated every input.
+# Converge only: the role never removes a link it no longer renders (README.md).
+
+- name: Install WireGuard tools and FRR
+  ansible.builtin.apt:
+    # python3-psutil: community.general.pids below.
+    name: [wireguard-tools, frr, frr-pythontools, python3-psutil]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# Before the links exist: udev applies a new interface's keys from sysctl.d
+# when netplan creates it.
+- name: Relax reverse-path filtering on the links
+  ansible.builtin.template:
+    src: sysctl.conf.j2
+    dest: "{{ mesh_sysctl_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install the netplan file of the mesh
+  ansible.builtin.template:
+    src: netplan.yaml.j2
+    dest: "{{ mesh_netplan_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  vars:
+    # Read on the controller (lookups never run on the node).
+    mesh_private_key: "{{ lookup('ansible.builtin.file', mesh_private_key_file) }}"
+  no_log: true
+
+# Every run, not from a handler: a run interrupted after the file was written
+# still applies on retry. An unchanged file leaves the links untouched.
+- name: Apply the netplan configuration
+  ansible.builtin.command:
+    argv: [netplan, apply]
+  changed_when: true
+
+# -e: a link networkd has not created yet gets its keys from udev instead.
+- name: Apply the link sysctls to existing links
+  ansible.builtin.command:
+    argv: [sysctl, -q, -e, -p, "{{ mesh_sysctl_file }}"]
+  changed_when: false
+
+- name: Enable ospfd
+  ansible.builtin.lineinfile:
+    path: /etc/frr/daemons
+    regexp: ^ospfd=
+    line: ospfd=yes
+
+- name: Install the FRR configuration
+  ansible.builtin.template:
+    src: frr.conf.j2
+    dest: /etc/frr/frr.conf
+    owner: frr
+    group: frr
+    mode: "0640"
+  vars:
+    mesh_ospf_key: "{{ lookup('ansible.builtin.file', mesh_ospf_key_file) }}"
+  no_log: true
+
+- name: Create the FRR drop-in directory
+  ansible.builtin.file:
+    path: "{{ mesh_frr_dropin | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Start FRR before the listed units
+  ansible.builtin.template:
+    src: frr-order.conf.j2
+    dest: "{{ mesh_frr_dropin }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+# No ospfd: a fresh install, or a run interrupted after the daemons edit.
+- name: Check whether ospfd runs
+  community.general.pids:
+    name: ospfd
+  register: mesh_ospfd
+
+# Never `systemctl reload frr`: see WORKAROUNDS.md "FRR reload".
+- name: Enable and start FRR
+  ansible.builtin.systemd_service:
+    name: frr.service
+    enabled: true
+    state: "{{ 'started' if mesh_ospfd.pids else 'restarted' }}"
+    daemon_reload: true
+
+# Every run, like netplan: applies only the difference to the running config.
+- name: Apply the FRR configuration
+  ansible.builtin.command:
+    argv: [/usr/lib/frr/frr-reload.py, --reload, /etc/frr/frr.conf]
+  changed_when: true

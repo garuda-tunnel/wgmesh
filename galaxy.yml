@@ -1,0 +1,25 @@
+---
+namespace: infra
+name: wgmesh
+# Placeholder: the git tag is the version. Consumers install by tag through
+# ansible-role; no release reads this field.
+version: 0.0.0
+readme: README.md
+authors:
+  - wgmesh collection maintainers
+description: Host-level full mesh of kernel WireGuard point-to-point links routed by OSPF (FRR).
+license:
+  - Apache-2.0
+tags: [wireguard, ospf, frr, mesh, networking, infrastructure]
+dependencies: {}
+build_ignore:
+  - tests
+  - .gitlab-ci.yml
+  - .publish
+  # Local developer artefacts (gitignored): a collection installed from the
+  # working tree must not copy the test virtualenv or the tool caches.
+  - .venv
+  - .pytest_cache
+  - .ruff_cache
+  - .mypy_cache
+  - .ansible

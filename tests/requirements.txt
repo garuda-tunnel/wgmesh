@@ -1,0 +1,10 @@
+# The controller toolchain ansible-role launches (its requirements.txt pin).
+ansible==14.5.0
+ansible-core==2.21.5
+pytest==9.1.1
+ansible-lint==26.10.1
+# Static analysis of the Python test code (the pins of ansible-role's
+# tests/requirements-tools.txt).
+ruff==0.17.6
+mypy==2.4.1
+vulture==2.16

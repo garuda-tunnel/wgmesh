@@ -1,0 +1,23 @@
+---
+# infra.wgmesh.mesh: joins the hosts of the run (the inventory, narrowed by
+# --limit) to the WireGuard + OSPF host mesh, before the units in
+# mesh_before_units. Launched by ansible-role; see README.md in this directory.
+- name: Inputs
+  hosts: all
+  # Every check runs on the controller: a bad input is refused without connecting.
+  gather_facts: false
+  # Validation runs on every tag selection: no later play reads an unchecked input.
+  tags: always
+  tasks:
+    - name: Validate the inputs before any host change
+      ansible.builtin.include_role:
+        name: mesh
+        tasks_from: inputs
+
+- name: Mesh
+  hosts: all
+  # The role reads no facts.
+  gather_facts: false
+  become: true
+  roles:
+    - mesh

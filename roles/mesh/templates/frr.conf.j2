@@ -1,0 +1,33 @@
+! Managed by infra.wgmesh.mesh; holds the OSPF key (0640 frr:frr).
+frr defaults traditional
+hostname {{ mesh_node }}
+log syslog informational
+service integrated-vtysh-config
+!
+interface {{ mesh_interface }}
+ ip ospf area 0
+ ip ospf passive
+exit
+!
+{% for link in mesh_links %}
+interface {{ mesh_link_prefix }}{{ link.peer }}
+ ip ospf area 0
+ ip ospf network point-to-point
+ ip ospf hello-interval {{ mesh_ospf_hello }}
+ ip ospf dead-interval {{ mesh_ospf_dead }}
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 {{ mesh_ospf_key }}
+exit
+!
+{% endfor %}
+router ospf
+ ospf router-id {{ mesh_address }}
+exit
+!
+! Traffic to a node leaves from this node's mesh address on every path.
+route-map wgmesh-src permit 10
+ set src {{ mesh_address }}
+exit
+!
+ip protocol ospf route-map wgmesh-src
+!

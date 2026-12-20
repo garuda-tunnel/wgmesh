@@ -1,0 +1,6 @@
+# Managed by infra.wgmesh.mesh. OSPF neighbours and transit traffic arrive on
+# links whose source has no route back over the same link yet; host-wide
+# values belong to the host bootstrap.
+{% for link in mesh_links %}
+net.ipv4.conf.{{ mesh_link_prefix }}{{ link.peer }}.rp_filter = 0
+{% endfor %}

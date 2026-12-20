@@ -1,0 +1,62 @@
+# Role `mesh`
+
+Joins the node to a full mesh of kernel WireGuard point-to-point links routed
+by OSPF. Run by `playbooks/mesh.yml`: entry `inputs` in play `Inputs`, entry
+`main` in play `Mesh`.
+
+## What it installs
+
+| Path | What |
+|---|---|
+| packages `wireguard-tools`, `frr`, `frr-pythontools`, `python3-psutil` | From the distribution archive (`frr-reload.py`, `community.general.pids`). |
+| `/etc/sysctl.d/60-wgmesh.conf` | `net.ipv4.conf.wg-<peer>.rp_filter = 0` per link, nothing host-wide. Written before the links exist: udev applies it when a link is created. |
+| `/etc/netplan/60-wgmesh.yaml` (`root:root 0600`) | Dummy `mesh_interface` with the node /32 and an `unreachable` route for `mesh_subnet`; one WireGuard tunnel `wg-<peer>` per link with the node /32, the private key, its `listen_port`, and one peer (`allowed-ips: 0.0.0.0/0`, the `endpoint`). |
+| `/etc/frr/daemons` | `ospfd=yes`. |
+| `/etc/frr/frr.conf` (`frr:frr 0640`) | OSPF area 0, router-id = the node address; `mesh_interface` passive; on every link point-to-point, hello 1 s, dead 4 s, MD5 key 1; routes installed with `src` = the node address. |
+| `/etc/systemd/system/frr.service.d/10-wgmesh.conf` | `Before=` the units in `mesh_before_units`. |
+
+netplan renders its own copy of each link, private key included, into
+`/run/systemd/network/` (tmpfs); that copy is netplan's.
+
+## Invariants
+
+- **Kernel data plane.** networkd owns the links; FRR only routes. An FRR
+  restart does not drop a tunnel, and no user-space process carries packets.
+- **Routing, not cryptokey routing.** Every link allows `0.0.0.0/0` and
+  networkd installs no route for it: the link carries whatever OSPF routes
+  into it, so a blocked direct path fails over to transit through another
+  node (dead interval 4 s).
+- **Node addresses only.** OSPF advertises the /32s of the mesh interfaces
+  and nothing else: no `redistribute`, no default route. A mesh address
+  without a route hits the `unreachable` subnet route instead of the default
+  route.
+- **Authenticated OSPF.** A node forwards foreign packets into its links, so
+  arriving on a link proves nothing: every link requires the MD5 key.
+- **Apply every run.** `netplan apply`, `sysctl -p` and `frr-reload.py` run on
+  every run, not from handlers: a run interrupted after a file was written
+  still applies on retry. An unchanged file changes nothing on the node.
+- **No `systemctl reload frr`** ([workaround](../../WORKAROUNDS.md#frr-reload)):
+  the role restarts FRR only while ospfd is not running (first run) and
+  otherwise applies the config with `frr-reload.py`.
+- **Ordering only.** The FRR drop-in orders the listed units after FRR and
+  never makes them depend on it.
+- **Keys stay on the controller side.** Only paths are inputs. The files are
+  read on the controller with `no_log` and written only into the netplan file
+  and `frr.conf`.
+- **Inputs before changes.** Play `Inputs` checks every input and the key
+  file contents on the controller before any node is contacted.
+
+## Shortcuts
+
+- `shortcut: no removal; a link dropped from mesh_links stays up until
+  "ip link delete wg-<peer>" or a reboot; upgrade when nodes leave a live mesh
+  often.`
+- `shortcut: every node needs a reachable endpoint; upgrade with optional
+  endpoints when a node sits behind NAT.`
+
+## Variables
+
+Inputs, types and defaults: [`meta/argument_specs.yml`](meta/argument_specs.yml)
+(defaults in [`defaults/main.yml`](defaults/main.yml)); render with
+`ansible-doc -t role -r roles mesh`. Constants (paths, OSPF timers):
+[`vars/main.yml`](vars/main.yml).

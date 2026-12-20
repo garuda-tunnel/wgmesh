@@ -1,0 +1,28 @@
+# Managed by infra.wgmesh.mesh; holds the node's private key (0600).
+network:
+  version: 2
+  dummy-devices:
+    {{ mesh_interface }}:
+      mtu: {{ mesh_mtu }}
+      addresses: ["{{ mesh_address }}/32"]
+      routes:
+        # A mesh address without an OSPF route fails here instead of leaving
+        # through the default route.
+        - to: "{{ mesh_subnet }}"
+          type: unreachable
+  tunnels:
+{% for link in mesh_links %}
+    {{ mesh_link_prefix }}{{ link.peer }}:
+      mode: wireguard
+      port: {{ link.listen_port }}
+      key: "{{ mesh_private_key }}"
+      mtu: {{ mesh_mtu }}
+      addresses: ["{{ mesh_address }}/32"]
+      peers:
+        # 0.0.0.0/0: the link carries whatever OSPF routes into it; networkd
+        # installs no route for allowed-ips.
+        - keys:
+            public: "{{ link.peer_public_key }}"
+          allowed-ips: ["0.0.0.0/0"]
+          endpoint: "{{ link.endpoint }}"
+{% endfor %}
