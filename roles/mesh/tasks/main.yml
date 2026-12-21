@@ -8,7 +8,7 @@
 
 - name: Install WireGuard tools and FRR
   ansible.builtin.apt:
-    name: [wireguard-tools, frr, frr-pythontools]
+    name: [wireguard-tools, frr, frr-pythontools, iputils-ping]
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -146,3 +146,76 @@
   changed_when: false
   failed_when: "'ospfd' not in mesh_frr_running.stdout.split()"
   check_mode: false
+
+# The underlay must carry mesh_mtu + 60 bytes per packet (IPv4 20 + UDP 8 +
+# WireGuard 32): a smaller path fragments or silently drops every full-size
+# mesh packet, so probe each peer's endpoint once the node is configured.
+# The probes change nothing; check_mode: false like the ospfd check above.
+- name: Ping each peer's underlay address
+  ansible.builtin.command:
+    argv: [ping, -n, -c, "3", -W, "2", "{{ item.endpoint | split(':') | first }}"]
+  loop: "{{ mesh_links }}"
+  loop_control:
+    label: "{{ mesh_link_prefix }}{{ item.peer }}"
+  register: mesh_underlay_ping
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# Down, or filtering ICMP: the peer cannot be judged, and a node being down
+# must never fail the run.
+- name: Warn that a peer's underlay address does not answer ping
+  ansible.builtin.debug:
+    msg: >-
+      {{ mesh_link_prefix }}{{ item.item.peer }}: no reply to ping from
+      {{ item.item.endpoint | split(':') | first }} (the peer may be down, or filter
+      ICMP); the underlay path to it is not checked.
+  loop: "{{ mesh_underlay_ping.results | default([]) }}"
+  loop_control:
+    label: "{{ mesh_link_prefix }}{{ item.item.peer }}"
+  when: item.rc != 0
+
+# -M do sets DF; -s is the IP size minus the IPv4 and ICMP headers (28).
+- name: Check that the underlay carries the mesh's encrypted packets
+  ansible.builtin.command:
+    argv:
+      - ping
+      - -n
+      - -c
+      - "3"
+      - -W
+      - "2"
+      - -M
+      - do
+      - -s
+      - "{{ mesh_mtu | int + 60 - 28 }}"
+      - "{{ item.endpoint | split(':') | first }}"
+  loop: "{{ mesh_links }}"
+  loop_control:
+    label: "{{ mesh_link_prefix }}{{ item.peer }}"
+  when: (mesh_underlay_ping.results | selectattr('item.peer', 'eq', item.peer) | first).rc == 0
+  register: mesh_underlay_df
+  until: mesh_underlay_df.rc == 0
+  retries: 3
+  delay: 3
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# failed_when: false leaves the task above ok after its exhausted retries:
+# the failure is raised here, with a message that names the cause.
+- name: Fail on an underlay path too small for the mesh's encrypted packets
+  ansible.builtin.assert:
+    that: item.rc == 0
+    quiet: true
+    fail_msg: >-
+      {{ mesh_link_prefix }}{{ item.item.peer }}: the underlay path to
+      {{ item.item.endpoint | split(':') | first }} does not carry a
+      {{ mesh_mtu | int + 60 }}-byte packet (mesh_mtu + 60: a full-size mesh packet
+      encrypted by WireGuard, sent with DF) in 3 probes. Every full-size mesh packet
+      to that peer is fragmented or dropped: lower mesh_mtu, or fix the underlay path.
+  loop: "{{ mesh_underlay_df.results | default([]) }}"
+  loop_control:
+    label: "{{ mesh_link_prefix }}{{ item.item.peer }}"
+  # A peer skipped above (no answer to ping) has no rc.
+  when: item.rc is defined and item.rc != 0

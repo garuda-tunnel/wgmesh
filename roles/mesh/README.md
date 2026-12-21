@@ -8,7 +8,7 @@ by OSPF. Run by `playbooks/mesh.yml`: entry `inputs` in play `Inputs`, entry
 
 | Path | What |
 |---|---|
-| packages `wireguard-tools`, `frr`, `frr-pythontools` | From the distribution archive (`frr-reload.py`). |
+| packages `wireguard-tools`, `frr`, `frr-pythontools`, `iputils-ping` | From the distribution archive (`frr-reload.py`; `ping` for the underlay check). |
 | `/etc/sysctl.d/60-wgmesh.conf` | `net.ipv4.conf.wg-<peer>.rp_filter = 0` per link, nothing host-wide. Written before the links exist: udev applies it when a link is created. |
 | `/etc/netplan/60-wgmesh.yaml` (`root:root 0600`) | Dummy `mesh_interface` with the node /32 and an `unreachable` route for `mesh_subnet`; one WireGuard tunnel `wg-<peer>` per link with the node /32, the private key, its `listen_port`, and one peer (`allowed-ips: 0.0.0.0/0`, the `endpoint`). |
 | `/etc/frr/daemons` | `ospfd=yes`. |
@@ -55,6 +55,13 @@ netplan renders its own copy of each link, private key included, into
   temp files and `vtysh` arguments on the node.
 - **Inputs before changes.** Play `Inputs` checks every input and the key
   file contents on the controller before any node is contacted.
+- **The underlay carries the mesh's packets.** After configuring the node, the
+  role pings each peer's underlay address (the `endpoint` without its port)
+  with `mesh_mtu + 60` bytes (a full-size mesh packet encrypted by WireGuard)
+  and DF set, up to 3 probes. No reply fails the run: lower `mesh_mtu` or fix
+  the path. A peer that answers no plain ping cannot be judged (down, or ICMP
+  filtered): the role warns and leaves that path unchecked, and never fails
+  for it.
 
 ## Shortcuts
 

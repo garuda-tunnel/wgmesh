@@ -63,6 +63,9 @@ module "mesh" {
   not filter reverse paths host-wide (`net.ipv4.conf.all.rp_filter = 0`): those
   host-wide settings are the caller's. The role relaxes only its own links.
 - The inventory user needs passwordless sudo.
+- The role checks that the underlay carries `mesh_mtu + 60` bytes to each
+  peer (a DF ping) and fails when a path does not; a peer that answers no
+  ping at all is only reported.
 - systemd 257 or later: older systemd-networkd does not apply a changed
   `.netdev` (key, port, endpoint) to an existing link until a reboot.
 
