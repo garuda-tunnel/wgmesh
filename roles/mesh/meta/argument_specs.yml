@@ -84,6 +84,18 @@ argument_specs:
         description: MTU of the dummy interface and every link, 1280 to 1500.
         type: int
         default: 1380
+      mesh_underlay_interface:
+        description: >-
+          The node's underlay NIC, the one that carries the links (for example eth0). When
+          set, the role sets its transmit queue length to mesh_underlay_txqueuelen now and
+          whenever the NIC appears (udev). Omitted: the role leaves the NIC alone.
+        type: str
+      mesh_underlay_txqueuelen:
+        description: >-
+          Transmit queue length of mesh_underlay_interface, 1000 to 1000000. WireGuard hands
+          encrypted packets to the NIC in bursts, which overflow the kernel default of 1000.
+        type: int
+        default: 10000
       mesh_before_units:
         description: >-
           Units that start after FRR (Before= in an FRR drop-in); an FRR restart never

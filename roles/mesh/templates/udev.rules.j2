@@ -1,0 +1,2 @@
+# Managed by the mesh role: room for WireGuard's bursts on the underlay NIC.
+ACTION=="add", SUBSYSTEM=="net", NAME=="{{ mesh_underlay_interface }}", ATTR{tx_queue_len}="{{ mesh_underlay_txqueuelen }}"

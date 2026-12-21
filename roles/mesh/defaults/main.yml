@@ -4,4 +4,6 @@ mesh_interface: mesh0
 # MTU of every mesh interface. 1380 leaves 1280 inside a Geneve overlay (-100)
 # that runs over the mesh, and 1440 on the wire (WireGuard adds 60).
 mesh_mtu: 1380
+# Room for WireGuard's bursts on the underlay NIC (mesh_underlay_interface).
+mesh_underlay_txqueuelen: 10000
 mesh_before_units: [k3s.service, k3s-agent.service]

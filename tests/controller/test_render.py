@@ -1,11 +1,12 @@
 """Render the files of role ``mesh`` on the controller and check their contract.
 
 Covers the netplan file (dummy interface, unnumbered WireGuard links), the FRR config
-(OSPF over the links, MD5, the route source), the sysctl drop-in and the FRR ordering
-drop-in. The templates run through Ansible's real ``template`` action in
-``render_mesh.yml`` with the role's defaults and constants. Not covered here: netplan
-and FRR accepting the files and building the mesh (the consumer's stand), and the
-playbook's input guards (``test_input_guards.py``).
+(OSPF over the links, MD5, the route source), the sysctl drop-in, the FRR ordering
+drop-in and the udev rule of the underlay transmit queue. The templates run through
+Ansible's real ``template`` action in ``render_mesh.yml`` with the role's defaults and
+constants. Not covered here: netplan and FRR accepting the files and building the
+mesh, and udev applying the rule (the consumer's stand), and the playbook's input
+guards (``test_input_guards.py``).
 
 Run with ``.venv/bin/pytest tests/controller/test_render.py``.
 """
@@ -48,9 +49,13 @@ CASE: dict[str, Any] = {
             "endpoint": "203.0.113.43:51810",
         },
     ],
+    "mesh_underlay_interface": "ens4",
     "mesh_private_key": PRIVATE_KEY,
     "mesh_ospf_key": OSPF_KEY,
 }
+ROLE = HERE.parent.parent / "roles" / "mesh"
+# udev's own rule that gives a network interface its final NAME.
+UDEV_NAMING_RULES = "80-net-setup-link.rules"
 
 
 def render(tmp_path: Path) -> Path:
@@ -222,3 +227,33 @@ def test_frr_starts_before_the_listed_units_without_a_dependency(
 
     assert parser.sections() == ["Unit"]
     assert dict(parser["Unit"]) == {"before": "k3s.service k3s-agent.service"}
+
+
+def test_udev_rule_sets_the_underlay_queue_once_the_nic_is_named(
+    tmp_path: Path,
+) -> None:
+    """Verify the udev rule lengthens the named underlay NIC's queue after naming.
+
+    Validates: the underlay NIC keeps ``mesh_underlay_txqueuelen`` after a reboot or a
+        re-added NIC; WireGuard's bursts overflow the default queue of 1000 and drop.
+    Code: roles/mesh/templates/udev.rules.j2, roles/mesh/vars/main.yml
+        (``mesh_udev_rules_file``)
+
+    Assertion: the only rule matches ``add`` events of the net device named
+    ``mesh_underlay_interface`` and writes ``tx_queue_len`` = the default 10000; the
+    rules file sorts after udev's naming rules, without which ``NAME`` is still empty.
+    """
+    text = (render(tmp_path) / "udev.rules").read_text("utf-8")
+    rules = [
+        line for line in text.splitlines() if line.strip() and not line.startswith("#")
+    ]
+    constants = yaml.safe_load((ROLE / "vars" / "main.yml").read_text("utf-8"))
+
+    assert len(rules) == 1
+    assert sorted(part.strip() for part in rules[0].split(",")) == [
+        'ACTION=="add"',
+        'ATTR{tx_queue_len}="10000"',
+        'NAME=="ens4"',
+        'SUBSYSTEM=="net"',
+    ]
+    assert Path(constants["mesh_udev_rules_file"]).name > UDEV_NAMING_RULES

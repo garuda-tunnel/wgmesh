@@ -14,6 +14,7 @@ by OSPF. Run by `playbooks/mesh.yml`: entry `inputs` in play `Inputs`, entry
 | `/etc/frr/daemons` | `ospfd=yes`. |
 | `/etc/frr/frr.conf` (`frr:frr 0640`) | OSPF area 0, router-id = the node address; `mesh_interface` passive; on every link point-to-point, hello 1 s, dead 4 s, MD5 key 1; routes installed with `src` = the node address. |
 | `/etc/systemd/system/frr.service.d/10-wgmesh.conf` | `Before=` the units in `mesh_before_units`. |
+| `/etc/udev/rules.d/90-wgmesh.rules` (only with `mesh_underlay_interface`) | Sets the underlay NIC's `tx_queue_len` to `mesh_underlay_txqueuelen` (10000) whenever the NIC appears; the role also sets it at once with `ip link`. WireGuard hands encrypted packets to the NIC in bursts that overflow the default queue of 1000. netplan has no setting for it, and a `.link` file of ours would replace netplan's (only the first matching `.link` applies). |
 
 netplan renders its own copy of each link, private key included, into
 `/run/systemd/network/` (tmpfs); that copy is netplan's.

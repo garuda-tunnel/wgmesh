@@ -87,6 +87,18 @@ REJECTED: dict[str, tuple[dict[str, Any], str]] = {
         "mesh_private_key_file",
     ),
     "rejects_bad_before_unit": ({"mesh_before_units": ["k3s"]}, "mesh_before_units"),
+    "rejects_underlay_name_with_space": (
+        {"mesh_underlay_interface": "eth0 up"},
+        "mesh_underlay_interface",
+    ),
+    "rejects_link_as_underlay": (
+        {"mesh_underlay_interface": "wg-out1"},
+        "mesh_underlay_interface",
+    ),
+    "rejects_txqueuelen_below_1000": (
+        {"mesh_underlay_interface": "eth0", "mesh_underlay_txqueuelen": 999},
+        "mesh_underlay_txqueuelen",
+    ),
 }
 ACCEPTED: dict[str, dict[str, Any]] = {
     "accepts_valid_inputs": {},
@@ -94,6 +106,7 @@ ACCEPTED: dict[str, dict[str, Any]] = {
         "mesh_links": [LINK | {"endpoint": "node-b.example.net:51810"}],
         "mesh_before_units": ["stub.service"],
     },
+    "accepts_underlay_interface": {"mesh_underlay_interface": "ens4"},
 }
 
 

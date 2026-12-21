@@ -9,6 +9,30 @@
     update_cache: true
     cache_valid_time: 3600
 
+# The udev rule covers every later appearance of the NIC (boot, hotplug).
+- name: Lengthen the underlay transmit queue
+  when: mesh_underlay_interface is defined
+  block:
+    - name: Install the udev rule of the underlay transmit queue
+      ansible.builtin.template:
+        src: udev.rules.j2
+        dest: "{{ mesh_udev_rules_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Read the underlay transmit queue length
+      ansible.builtin.slurp:
+        src: /sys/class/net/{{ mesh_underlay_interface }}/tx_queue_len
+      register: mesh_underlay_txq
+
+    # No module sets a link's queue length.
+    - name: Set the underlay transmit queue length
+      ansible.builtin.command:
+        argv: [ip, link, set, dev, "{{ mesh_underlay_interface }}", txqueuelen, "{{ mesh_underlay_txqueuelen }}"]
+      when: mesh_underlay_txq.content | b64decode | int != mesh_underlay_txqueuelen | int
+      changed_when: true
+
 # Before the links exist: udev applies a new interface's keys from sysctl.d
 # when netplan creates it.
 - name: Relax reverse-path filtering on the links

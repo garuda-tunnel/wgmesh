@@ -2,6 +2,8 @@
 # Constants of the role: on-host paths and the measured OSPF timers.
 mesh_netplan_file: /etc/netplan/60-wgmesh.yaml
 mesh_sysctl_file: /etc/sysctl.d/60-wgmesh.conf
+# After 80-net-setup-link.rules, which gives the NIC its final NAME.
+mesh_udev_rules_file: /etc/udev/rules.d/90-wgmesh.rules
 mesh_frr_dropin: /etc/systemd/system/frr.service.d/10-wgmesh.conf
 mesh_link_prefix: wg-
 # A dead peer is noticed in 4 s and its routes move to transit (measured 3.2 s),

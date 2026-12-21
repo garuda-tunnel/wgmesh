@@ -16,4 +16,4 @@
         src: "../../roles/mesh/templates/{{ item }}.j2"
         dest: "{{ output_dir }}/{{ item }}"
         mode: '0600'
-      loop: [netplan.yaml, frr.conf, sysctl.conf, frr-order.conf]
+      loop: [netplan.yaml, frr.conf, sysctl.conf, frr-order.conf, udev.rules]
