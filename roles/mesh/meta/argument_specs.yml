@@ -96,6 +96,12 @@ argument_specs:
           encrypted packets to the NIC in bursts, which overflow the kernel default of 1000.
         type: int
         default: 10000
+      mesh_connection_seconds:
+        description: >-
+          How long the role waits for the node's SSH before its first change, 1 to 3600;
+          covers a node that is still booting (a cloud resize stops and starts it).
+        type: int
+        default: 300
       mesh_before_units:
         description: >-
           Units that start after FRR (Before= in an FRR drop-in); an FRR restart never

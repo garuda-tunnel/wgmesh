@@ -5,8 +5,8 @@ through the role's ``meta/argument_specs.yml``, everything else through asserts 
 controller. Each case runs the installed collection through ``tests/launch.py`` (the
 ansible-role launch) and reads the ``json`` stdout callback. A rejected input fails in a
 task of ``Inputs`` and no later play has a result for the node. An accepted input passes
-every guard and first fails as ``unreachable`` in play ``Mesh``, at the first task that
-reaches the unroutable node (TEST-NET-1).
+every guard and first fails in play ``Mesh``: waiting for the SSH of the unroutable node
+(TEST-NET-1) times out after ``mesh_connection_seconds`` (1 here).
 
 Run with ``.venv/bin/pytest tests/controller/test_input_guards.py``.
 """
@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 PLAYBOOK = "infra.wgmesh.mesh"
 INPUTS_PLAY = "Inputs"
 MESH_PLAY = "Mesh"
+WAIT_TASK = "infra.wgmesh.mesh : Wait for the node's SSH"
 NODE: dict[str, Any] = {
     "ansible_host": "192.0.2.10",
     "ansible_port": 22,
@@ -50,6 +51,7 @@ BASE_VARS: dict[str, Any] = {
     "mesh_subnet": "10.200.0.0/24",
     "mesh_public_key": "cHVibGljLWtleS1vZi10aGUtaHViLWZpeHR1cmUtMDA=",
     "mesh_ospf_key_sha256": "0" * 64,
+    "mesh_connection_seconds": 1,
     "mesh_links": [
         LINK,
         LINK | {"peer": "out2", "peer_address": "10.200.0.12", "listen_port": 51812},
@@ -87,6 +89,10 @@ REJECTED: dict[str, tuple[dict[str, Any], str]] = {
         "mesh_private_key_file",
     ),
     "rejects_bad_before_unit": ({"mesh_before_units": ["k3s"]}, "mesh_before_units"),
+    "rejects_zero_connection_wait": (
+        {"mesh_connection_seconds": 0},
+        "mesh_connection_seconds",
+    ),
     "rejects_underlay_name_with_space": (
         {"mesh_underlay_interface": "eth0 up"},
         "mesh_underlay_interface",
@@ -165,7 +171,7 @@ def test_mesh_inputs_rejected(
 
     Assertion: the first failure is a failed (not unreachable) task of ``Inputs`` whose
     message names the input, and no later play has a result. A guard that moved into
-    ``Mesh`` would report the unroutable node as unreachable instead.
+    ``Mesh`` would fail there, after the SSH wait, instead.
 
     Method:
     1. Arrange: the valid base inputs with one case's override.
@@ -252,11 +258,11 @@ def test_mesh_inputs_accepted(
         unit list are valid).
     Code: roles/mesh/tasks/inputs.yml; playbooks/mesh.yml
 
-    Assertion: no task failed in ``Inputs``; the first failure is ``unreachable`` in
-    ``Mesh``.
+    Assertion: no task failed in ``Inputs``; the first failure is the SSH wait, the
+    first task of ``Mesh``, timing out: nothing touches a node before it answers.
     """
     _, results = run_mesh(BASE_VARS | key_files | overrides)
 
     _, play, task, outcome = first_failure(results)
-    assert play == MESH_PLAY, (task, outcome)
-    assert outcome.get("unreachable"), (task, outcome)
+    assert (play, task) == (MESH_PLAY, WAIT_TASK), (task, outcome)
+    assert outcome.get("failed"), (task, outcome)

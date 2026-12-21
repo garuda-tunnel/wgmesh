@@ -37,6 +37,11 @@
       interface name other than mesh_interface and the links, and mesh_underlay_txqueuelen
       ({{ mesh_underlay_txqueuelen }}) 1000 to 1000000.
 
+- name: Refuse a connection wait outside 1 to 3600 seconds
+  ansible.builtin.assert:
+    that: mesh_connection_seconds | int >= 1 and mesh_connection_seconds | int <= 3600
+    fail_msg: mesh_connection_seconds ({{ mesh_connection_seconds }}) must be 1 to 3600.
+
 - name: Refuse a mesh MTU outside 1280 to 1500
   ansible.builtin.assert:
     that: mesh_mtu | int >= 1280 and mesh_mtu | int <= 1500

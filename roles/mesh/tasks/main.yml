@@ -2,6 +2,10 @@
 # Entry point `main` (play Mesh): the play Inputs has validated every input.
 # Converge only: the role never removes a link it no longer renders (README.md).
 
+- name: Wait for the node's SSH
+  ansible.builtin.wait_for_connection:
+    timeout: "{{ mesh_connection_seconds | int }}"
+
 - name: Install WireGuard tools and FRR
   ansible.builtin.apt:
     name: [wireguard-tools, frr, frr-pythontools]

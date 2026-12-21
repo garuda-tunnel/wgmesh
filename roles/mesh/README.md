@@ -21,6 +21,9 @@ netplan renders its own copy of each link, private key included, into
 
 ## Invariants
 
+- **Waits for the node.** The first task waits up to `mesh_connection_seconds`
+  (300) for SSH, so a run right after a reboot or a cloud resize does not fail.
+
 - **Kernel data plane.** networkd owns the links; FRR only routes. An FRR
   restart does not drop a tunnel, and no user-space process carries packets.
 - **Routing, not cryptokey routing.** Every link allows `0.0.0.0/0` and

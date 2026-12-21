@@ -6,4 +6,6 @@ mesh_interface: mesh0
 mesh_mtu: 1380
 # Room for WireGuard's bursts on the underlay NIC (mesh_underlay_interface).
 mesh_underlay_txqueuelen: 10000
+# Room for a node that is still booting (a resize restarts it).
+mesh_connection_seconds: 300
 mesh_before_units: [k3s.service, k3s-agent.service]
